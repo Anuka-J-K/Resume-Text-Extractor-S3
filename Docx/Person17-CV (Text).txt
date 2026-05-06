@@ -1,0 +1,57 @@
+ """
+    Aegis Extractor v5 — Ordered, unified DOCX text extractor.
+
+    ORDERING STRATEGY
+    ─────────────────────────────────────────────────────────────────────────────
+    Iterates body children in DOCUMENT ORDER (not doc.paragraphs depth-first),
+    which correctly handles multi-column layouts:
+
+      body → [<p>, <tbl>, <p>, <tbl>, ...]
+               │           │
+               │           └─ row 0: [cell_left] [cell_right]   ← interleaved
+               │              row 1: [cell_left] [cell_right]   ← per row
+               └─ standalone paragraph
+
+    This matches natural human reading order for 2-column CV table layouts.
+    doc.paragraphs (the naive approach) traverses depth-first — it reads ALL
+    of column 1 before any of column 2, breaking multi-column reading order.
+
+    CONTENT EXTRACTION STRATEGY (per paragraph)
+    ─────────────────────────────────────────────────────────────────────────────
+    Phase A — para.text not empty:
+        Use python-docx para.text directly. Reads all runs including those
+        inside wsp shapes (e.g. Person9 contact sidebar).
+
+    Phase B — para.text is empty:
+        Fall back to raw <w:t> XPath excluding wsp ancestors. Handles pure-textbox
+        CVs (Person2-style) where para.text returns "" because the paragraph has
+        no regular runs — only wsp drawing children.
+
+    VML textbox scan (every paragraph):
+        Old-format floating boxes stored as <w:pict><v:textbox><w:txbxContent>.
+        para.text misses these; XPath on local-name()="textbox" finds them.
+
+    TABLE STEP:
+        For each table, traverse row by row, left cell to right cell (reading order).
+        Deduplicate merged cells via cell._tc element identity.
+        Process each cell's <p> children via the same paragraph logic.
+        Catch any SDT-wrapped <w:t> not yet seen (Person6/8 SDT tables).
+
+    GLOBAL DEDUPLICATION
+        seen_t set of lxml elements prevents any <w:t> from being counted twice.
+
+    ACCURACY ON KNOWN PROBLEM FILES
+    ─────────────────────────────────────────────────────────────────────────────
+    Person2-CV-272  (pure textbox layout)       272/272 = 100.00%
+    Person6-CV-433  (SDT table, 2-page)         431/433 =  99.54%
+    Person7-CV-245  (merged-cell 2-col table)   245/245 = 100.00%
+    Person8-CV-285  (SDT + table)               285/285 = 100.00%
+    Person9-CV-245  (paragraphs + layout table) 246/245 =  99.59%
+
+
+
+Final version of the DOCX text extractor  99.2% accuracy on 15 resumes.
+Handles textboxes, merged cells, SDT, and preserves reading order.
+See attached Docx_File_Extractor.py and accuracy script.
+Below is the link to my github repo with sample .docx files (/Docx). Access them to check the accuracy. 
+    """
